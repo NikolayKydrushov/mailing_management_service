@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block title %}Подтверждение email{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h4 class="mb-0"><i class="bi bi-envelope-check"></i> Подтверждение email</h4>
+            </div>
+            <div class="card-body text-center">
+                <i class="bi bi-envelope-open" style="font-size: 4rem; color: #28a745;"></i>
+
+                <h5 class="mt-3">Письмо отправлено!</h5>
+
+                <p class="mt-3">
+                    На указанный вами email отправлено письмо с подтверждением.<br>
+                    Перейдите по ссылке в письме, чтобы активировать аккаунт.
+                </p>
+
+                <div class="alert alert-info mt-3">
+                    <i class="bi bi-info-circle"></i>
+                    <small>Письмо должно прийти в течение нескольких минут.
+                    Если вы не видите письма, проверьте папку "Спам".</small>
+                </div>
+
+                <hr>
+
+                <a href="{% url 'home' %}" class="btn btn-primary">
+                    <i class="bi bi-house"></i> На главную
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,59 +1,129 @@
 {% extends 'base.html' %}
 
-{% block title %}Главная страница — Система рассылок{% endblock %}
+{% block title %}Главная - Система рассылок{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-    <h1 class="mb-4">Панель управления рассылками</h1>
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="mb-4">Панель управления рассылками</h1>
+    </div>
+</div>
 
-    <div class="row">
-        <!-- Общее количество рассылок -->
-        <div class="col-md-4 mb-3">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
-                    <h5 class="card-title">Всего рассылок</h5>
-                    <p class="display-4">{{ total_mailings }}</p>
-            <a href="{% url 'mailings:mailing_list' %}" class="btn btn-outline-light">Посмотреть все</a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Активные рассылки -->
-        <div class="col-md-4 mb-3">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h5 class="card-title">Активных рассылок</h5>
-            <p class="display-4">{{ active_mailings }}</p>
-            <small class="text-muted">Рассылки в статусе «Запущена»</small>
-                </div>
-            </div>
-        </div>
-
-        <!-- Уникальные получатели -->
-        <div class="col-md-4 mb-3">
-            <div class="card text-white bg-info">
-                <div class="card-body">
-            <h5 class="card-title">Уникальных получателей</h5>
-            <p class="display-4">{{ unique_recipients }}</p>
-            <a href="/clients/" class="btn btn-outline-light">Управление клиентами</a>
-                </div>
+<!-- Статистика (пункт 6) -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <h5 class="card-title">Всего рассылок</h5>
+                <p class="display-4">{{ total_mailings }}</p>
             </div>
         </div>
     </div>
-
-    <!-- Визуализация временных зон рассылок -->
-    <div class="mt-5">
-        <h3>Временные зоны рассылок</h3>
-        <div class="progress">
-            <div class="progress-bar bg-secondary" style="width: 20%" title="Прошлое"></div>
-            <div class="progress-bar bg-success" style="width: 60%" title="Активная зона (Запущена)"></div>
-            <div class="progress-bar bg-secondary" style="width: 20%" title="Будущее"></div>
+    <div class="col-md-4">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <h5 class="card-title">Активных рассылок</h5>
+                <p class="display-4">{{ active_mailings }}</p>
+            </div>
         </div>
-        <div class="d-flex justify-content-between mt-2">
-            <span>Прошлое</span>
-            <span>[start_time]=====РАБОТА=====[end_time]</span>
-            <span>Будущее</span>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <h5 class="card-title">Получателей</h5>
+                <p class="display-4">{{ unique_recipients }}</p>
+            </div>
         </div>
     </div>
 </div>
+
+{% if user.is_authenticated %}
+<!-- Статистика пользователя (пункт 8) -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">Моя статистика</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <strong>Всего попыток:</strong>
+                        <p class="h4">{{ user_stats.total_attempts|default:0 }}</p>
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Успешно:</strong>
+                        <p class="h4 text-success">{{ user_stats.successful|default:0 }}</p>
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Ошибок:</strong>
+                        <p class="h4 text-danger">{{ user_stats.failed|default:0 }}</p>
+                    </div>
+                    <div class="col-md-3">
+                        <strong>Успешность:</strong>
+                        <p class="h4">{{ user_stats.success_rate|default:0 }}%</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Последние попытки -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Последние попытки отправки</h5>
+                <a href="{% url 'mailings:mailing_list' %}" class="btn btn-sm btn-light">Все рассылки</a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Рассылка</th>
+                                <th>Клиент</th>
+                                <th>Статус</th>
+                                <th>Ответ сервера</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for attempt in recent_attempts %}
+                            <tr>
+                                <td>{{ attempt.attempt_time|date:"d.m.Y H:i" }}</td>
+                                <td>Рассылка #{{ attempt.mailing.id }}</td>
+                                <td>{{ attempt.client.full_name }}</td>
+                                <td>
+                                    {% if attempt.status == 'Успешно' %}
+                                    <span class="badge bg-success">Успешно</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">Ошибка</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ attempt.server_response|truncatechars:50 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center">Нет попыток отправки</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="row">
+    <div class="col-12 text-center">
+        <div class="alert alert-info">
+            <h4>Добро пожаловать в систему рассылок!</h4>
+            <p>Для управления рассылками <a href="{% url 'users:login' %}">войдите</a> или <a href="{% url 'users:register' %}">зарегистрируйтесь</a>.</p>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}

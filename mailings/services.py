@@ -1,6 +1,7 @@
 from django.core.mail import send_mail
 from django.utils import timezone
 
+from config import settings
 from users.models import ROLE_MANAGER
 from .models import Mailing, MailingAttempt
 
@@ -33,41 +34,47 @@ def send_mailing_manually(mailing_id, user):
     }
 
     for client in recipients:
+        # Определяем статус и ответ ДО создания объекта
+        status = MailingAttempt.STATUS_FAILED
+        server_response = ''
+
         try:
             # Отправка письма
-            response = send_mail(
+            sent_count = send_mail(
                 subject=mailing.message.subject,
                 message=mailing.message.body,
-                from_email='noreply@yourdomain.com',
+                from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[client.email],
                 fail_silently=False
             )
 
-            # Запись успешной попытки
-            MailingAttempt.objects.create(
-                mailing=mailing,
-                client=client,
-                status=MailingAttempt.STATUS_SUCCESS,
-                server_response=f'Письмо отправлено успешно. Код ответа: {response}'
-            )
-            results['success_count'] += 1
-            server_response_text = f'Успешная отправка. Код: {response}'
+            if sent_count == 1:
+                status = MailingAttempt.STATUS_SUCCESS
+                server_response = 'Письмо отправлено успешно'
+            else:
+                server_response = 'Письмо не было отправлено (неизвестная ошибка)'
 
         except Exception as e:
-            # Запись неудачной попытки
-            MailingAttempt.objects.create(
-                mailing=mailing,
-                client=client,
-                status=MailingAttempt.STATUS_FAILED,
-                server_response=str(e)
-            )
+            server_response = str(e)
+
+        # Создаем запись о попытке
+        MailingAttempt.objects.create(
+            mailing=mailing,
+            client=client,
+            status=status,
+            server_response=server_response
+        )
+
+        # Обновляем счетчики
+        if status == MailingAttempt.STATUS_SUCCESS:
+            results['success_count'] += 1
+        else:
             results['failed_count'] += 1
-            server_response_text = str(e)
 
         results['attempts'].append({
             'client_email': client.email,
-            'status': 'Успешно' if response else 'Не успешно',
-            'server_response': server_response_text
+            'status': status,
+            'server_response': server_response
         })
 
     return results

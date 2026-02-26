@@ -1,8 +1,9 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import render, redirect
+from django.views.decorators.cache import cache_page
 from django.views.generic import View, ListView, DetailView, CreateView, UpdateView, DeleteView, TemplateView
-from django.utils import timezone
+from django.utils import timezone, cache
 from django.urls import reverse_lazy
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -19,6 +20,7 @@ from .permissions import UserAccessMixin
 
 # Create your views here.
 
+@method_decorator(cache_page(60 * 2), name='dispatch')  # 2 минуты для рассылок
 class MailingListView(UserAccessMixin, ListView):
     model = Mailing
     template_name = 'mailings/mailing_list.html'
@@ -29,11 +31,20 @@ class MailingListView(UserAccessMixin, ListView):
         qs = super().get_queryset()
         if self.request.user.role == ROLE_USER:
             qs = qs.filter(user=self.request.user)
-        return qs.select_related('user')
+
+        # Добавляем prefetch_related для оптимизации
+        return qs.select_related('user', 'message').prefetch_related('recipients', 'attempts')
 
 class MailingDetailView(UserAccessMixin, DetailView):
     model = Mailing
-    template_name = 'mailings/mailing_detail.html'
+    template_name = 'mailings/mailing_detail.html'  # Оставим для обратной совместимости
+
+    def get(self, request, *args, **kwargs):
+        # Вместо отдельной страницы - показываем сообщение и редирект на список
+        from django.contrib import messages
+        mailing = self.get_object()
+        messages.info(request, f'Рассылка: {mailing}')
+        return redirect('mailings:mailing_list')
 
 class MailingCreateView(LoginRequiredMixin, CreateView):
     model = Mailing
@@ -43,7 +54,14 @@ class MailingCreateView(LoginRequiredMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.user = self.request.user
-        return super().form_valid(form)
+        response = super().form_valid(form)
+
+        # Сбрасываем кеш статистики для этого пользователя
+        cache.delete(f'user_stats_{self.request.user.id}')
+        # Сбрасываем кеш главной страницы
+        cache.delete('dashboard_statistics')
+
+        return response
 
 class MailingUpdateView(UserAccessMixin, UpdateView):
     model = Mailing
@@ -60,6 +78,15 @@ class MailingUpdateView(UserAccessMixin, UpdateView):
             mailing.is_active = request.POST.get('is_active') == 'on'
             mailing.save()
             return redirect(self.success_url)
+        return response
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+
+        # Сбрасываем кеш статистики для этого пользователя
+        cache.delete(f'user_stats_{self.request.user.id}')
+        cache.delete('dashboard_statistics')
+
         return response
 
 class MailingDeleteView(UserAccessMixin, DeleteView):
@@ -103,53 +130,42 @@ class SendMailingView(View):
             'details': result
         })
 
-class MailingAttemptListView(ListView):
-    model = MailingAttempt
-    template_name = 'mailings/attempt_list.html'
-    context_object_name = 'attempts'
-    paginate_by = 20
 
-    def get_queryset(self):
-        mailing_id = self.kwargs.get('mailing_id')
-        if mailing_id:
-            return MailingAttempt.objects.filter(mailing_id=mailing_id).select_related('client', 'mailing')
-        return MailingAttempt.objects.all().select_related('client', 'mailing')
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        mailing_id = self.kwargs.get('mailing_id')
-        if mailing_id:
-            context['mailing'] = get_object_or_404(Mailing, id=mailing_id)
-        return context
-
-class MailingAttemptDetailView(DetailView):
-    model = MailingAttempt
-    template_name = 'mailings/attempt_detail.html'
-
+@method_decorator(cache_page(60 * 5), name='dispatch')  # Кешировать всю страницу на 5 минут
 class DashboardView(TemplateView):
     template_name = 'mailings/dashboard.html'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-
-        # 1. Общее количество рассылок
-        total_mailings = Mailing.objects.count()
-
-        # 2. Количество активных рассылок
         now = timezone.now()
-        active_mailings = Mailing.objects.filter(
-            start_time__lte=now,
-            end_time__gte=now
-        ).count()
 
-        # 3. Количество уникальных получателей
-        unique_recipients = Client.objects.count()
+        # Пробуем получить данные из кеша
+        cache_key = 'dashboard_statistics'
+        stats = cache.get(cache_key)
 
-        context.update({
-            'total_mailings': total_mailings,
-            'active_mailings': active_mailings,
-            'unique_recipients': unique_recipients,
-        })
+        if not stats:
+            # Если в кеше нет - вычисляем
+            stats = {
+                'total_mailings': Mailing.objects.count(),
+                'active_mailings': Mailing.objects.filter(
+                    start_time__lte=now,
+                    end_time__gte=now
+                ).count(),
+                'unique_recipients': Client.objects.count(),
+            }
+            # Сохраняем в кеш на 5 минут
+            cache.set(cache_key, stats, 300)
+
+        context.update(stats)
+
+        # Статистика пользователя (не кешируем, так depends on user)
+        if self.request.user.is_authenticated:
+            from .statistics import get_user_statistics
+            context['user_stats'] = get_user_statistics(self.request.user)
+            context['recent_attempts'] = MailingAttempt.objects.filter(
+                mailing__user=self.request.user
+            ).select_related('client', 'mailing')[:5]
+
         return context
 
 

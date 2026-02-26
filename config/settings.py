@@ -138,3 +138,20 @@ DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 LOGIN_URL = 'login'  # Куда отправлять на вход
 LOGIN_REDIRECT_URL = 'dashboard'  # Куда после успешного входа
 LOGOUT_REDIRECT_URL = 'home'  # Куда после выхода
+
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': 'redis://127.0.0.1:6379/1',  # 1 - номер базы данных
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+        },
+        'KEY_PREFIX': 'mailing_service',  # Префикс для всех ключей
+        'TIMEOUT': 300,  # Время кеширования по умолчанию (5 минут)
+    }
+}
+
+# Дополнительные настройки для сессий (опционально)
+SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
+SESSION_CACHE_ALIAS = 'default'
