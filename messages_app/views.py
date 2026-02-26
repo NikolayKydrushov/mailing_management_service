@@ -2,11 +2,14 @@ from django.shortcuts import render
 
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
+from django.views.decorators.cache import cache_page
+from django.utils.decorators import method_decorator
 from .models import Message
 from .forms import MessageForm
 
 # Create your views here.
 
+@method_decorator(cache_page(60 * 5), name='dispatch')
 class MessageListView(ListView):
     model = Message
     template_name = 'messages/message_list.html'

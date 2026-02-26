@@ -1,37 +1,124 @@
 {% extends 'base.html' %}
 
+{% block title %}Список получателей рассылок{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h1>Получатели рассылок</h1>
-    <a href="{% url 'clients:client_create' %}" class="btn btn-primary">Добавить клиента</a>
+    <h1><i class="bi bi-people"></i> Получатели рассылок</h1>
+    <a href="{% url 'clients:client_create' %}" class="btn btn-primary">
+        <i class="bi bi-person-plus"></i> Добавить клиента
+    </a>
 </div>
 
-<table class="table table-striped">
-    <thead>
-        <tr>
-            <th>Ф. И. О.</th>
-            <th>Email</th>
-            <th>Комментарий</th>
-            <th>Действия</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for client in clients %}
-        <tr>
-            <td>{{ client.full_name }}</td>
-            <td>{{ client.email }}</td>
-            <td>{{ client.comment|default:'' }}</td>
-            <td>
-                <a href="{% url 'clients:client_detail' client.pk %}" class="btn btn-sm btn-info">Просмотр</a>
-                <a href="{% url 'clients:client_update' client.pk %}" class="btn btn-sm btn-warning">Редактировать</a>
-                <a href="{% url 'clients:client_delete' client.pk %}" class="btn btn-sm btn-danger">Удалить</a>
-            </td>
-        </tr>
-        {% empty %}
-        <tr>
-            <td colspan="4" class="text-center">Клиенты не найдены</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Ф. И. О.</th>
+                        <th>Email</th>
+                        <th>Комментарий</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for client in clients %}
+                    <tr>
+                        <td>{{ client.full_name }}</td>
+                        <td>
+                            <a href="mailto:{{ client.email }}" class="text-decoration-none">
+                                {{ client.email }}
+                            </a>
+                        </td>
+                        <td>
+                            {% if client.comment %}
+                                {{ client.comment|truncatechars:50 }}
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <a href="{% url 'clients:client_detail' client.pk %}"
+                                   class="btn btn-info"
+                                   title="Просмотр">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'clients:client_update' client.pk %}"
+                                   class="btn btn-warning"
+                                   title="Редактировать">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'clients:client_delete' client.pk %}"
+                                   class="btn btn-danger"
+                                   title="Удалить">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center py-4">
+                            <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+                            <p class="mt-2">Клиенты не найдены</p>
+                            <a href="{% url 'clients:client_create' %}" class="btn btn-primary btn-sm">
+                                Добавить первого клиента
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Пагинация -->
+        {% if is_paginated %}
+        <nav aria-label="Page navigation" class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link" aria-hidden="true">&laquo;</span>
+                </li>
+                {% endif %}
+
+                {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link" aria-hidden="true">&raquo;</span>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+        <div class="text-muted text-center small">
+            Всего записей: {{ page_obj.paginator.count|default:clients|length }}
+        </div>
+    </div>
+</div>
 {% endblock %}
