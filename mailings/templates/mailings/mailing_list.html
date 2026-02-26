@@ -1,0 +1,26 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Список рассылок — Система рассылок{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h1>Список рассылок</h1>
+    <div class="row">
+        {% for mailing in mailings %}
+        <div class="col-md-6 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">{{ mailing.message.subject }}</h5>
+            <p class="card-text">Статус: {{ mailing.status }}</p>
+            <p class="card-text">Начало: {{ mailing.start_time }}</p>
+            <a href="{% url 'mailings:mailing_detail' mailing.id %}" class="btn btn-primary">Подробнее</a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p>Рассылок пока нет.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

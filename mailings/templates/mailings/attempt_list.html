@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Попытки рассылки #{{ mailing.id }}</h1>
+        <a href="{% url 'mailings:mailing_detail' mailing.id %}" class="btn btn-secondary">Назад к рассылке</a>
+    </div>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Клиент</th>
+                <th>Статус</th>
+                <th>Время попытки</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for attempt in attempts %}
+            <tr class="{% if attempt.status == 'Не успешно' %}table-danger{% endif %}">
+                <td>{{ attempt.client.full_name }} ({{ attempt.client.email }})</td>
+                <td>
+                    <span class="badge {% if attempt.status == 'Успешно' %}bg-success{% else %}bg-danger{% endif %}">
+                        {{ attempt.status }}
+                    </span>
+                </td>
+                <td>{{ attempt.attempt_time }}</td>
+                <td>
+            <a href="{% url 'mailings:attempt_detail' attempt.pk %}" class="btn btn-sm btn-info">Детали</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4" class="text-center">Попыток отправки ещё не было</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

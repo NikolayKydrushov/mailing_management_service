@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Рассылка #{{ object.id }}</h1>
+        <a href="{% url 'mailings:mailing_list' %}" class="btn btn-secondary">Назад к списку</a>
+    </div>
+
+
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">{{ object.message.subject }}</h5>
+            <p class="card-text"><strong>Статус:</strong> {{ object.status }}</p>
+            <p class="card-text"><strong>Начало:</strong> {{ object.start_time }}</p>
+            <p class="card-text"><strong>Окончание:</strong> {{ object.end_time }}</p>
+
+            <div class="mt-4">
+                <button class="btn btn-primary" onclick="sendMailing({{ object.id }})">
+                    <i class="bi bi-send"></i> Запустить рассылку сейчас
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Блок результатов отправки -->
+    <div id="send-result" class="alert mt-3 d-none" role="alert"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function sendMailing(mailingId) {
+    const sendButton = document.querySelector('button[onclick^="sendMailing"]');
+    sendButton.disabled = true;
+    sendButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Отправка...';
+
+    fetch(`/mailings/${mailingId}/send/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        const resultDiv = document.getElementById('send-result');
+
+        if (data.success) {
+            resultDiv.className = 'alert alert-success mt-3';
+            resultDiv.innerHTML = `
+                <h4>Отправка завершена!</h4>
+                <p>${data.message}</p>
+                <a href="/mailings/${mailingId}/attempts/" class="btn btn-info btn-sm">
+                    Посмотреть детали
+                </a>
+            `;
+        } else {
+            resultDiv.className = 'alert alert-danger mt-3';
+            resultDiv.textContent = 'Ошибка: ' + data.message;
+        }
+        resultDiv.classList.remove('d-none');
+        sendButton.disabled = false;
+        sendButton.innerHTML = '<i class="bi bi-send"></i> Запустить рассылку сейчас';
+    })
+    .catch(error => {
+        const resultDiv = document.getElementById('send-result');
+        resultDiv.className = 'alert alert-danger mt-3';
+        resultDiv.textContent = 'Ошибка соединения: ' + error.message;
+        resultDiv.classList.remove('d-none');
+        sendButton.disabled = false;
+        sendButton.innerHTML = '<i class="bi bi-send"></i> Запустить рассылку сейчас';
+    });
+}
+</script>
+{% endblock %}
